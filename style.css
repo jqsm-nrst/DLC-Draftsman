@@ -951,7 +951,6 @@ a.btn { text-decoration: none; }
 .report-grid { display: grid; gap: 16px; align-items: start; }
 @container canvas (min-width: 760px) { .report-grid { grid-template-columns: minmax(0, 1fr) 17rem; } }
 @container canvas (min-width: 1100px) { .report-grid { grid-template-columns: 13rem minmax(0, 1fr) 18rem; } }
-.rp-outline, .rp-inspector { position: sticky; top: 0; }
 .rp-outline { display: none; }
 @container canvas (min-width: 1100px) { .rp-outline { display: block; } }
 .rp-side-title { margin-bottom: 4px; padding: 0 10px; font-size: 12px; font-weight: 500; color: var(--muted-foreground); }
@@ -967,7 +966,7 @@ a.btn { text-decoration: none; }
 
 .rp-stage { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .rp-toolbar {
-  position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 4px;
   border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--card);
 }
 .tb, .dark .tb { color: var(--muted-foreground); }
@@ -975,6 +974,20 @@ a.btn { text-decoration: none; }
 .tb-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--border); }
 .tb-reset { margin-left: auto; }
 .rp-canvas { padding: 24px; border-radius: var(--radius-lg); background: color-mix(in oklch, var(--muted) 60%, transparent); }
+
+/* Как ReportPage в Draftsman: на широком экране отчёт занимает высоту окна и прокручивается
+   только лист. Шапка, панель форматирования, структура и данные стоят на месте */
+@media (min-width: 1024px) {
+  .canvas:has(> #reportView:not([hidden])) { height: 100%; min-height: 0; }
+}
+@container canvas (min-width: 760px) {
+  #reportView { flex: 1; min-height: 0; }
+  .report-grid { flex: 1; min-height: 0; align-items: stretch; }
+  .rp-stage, .rp-outline, .rp-inspector { min-height: 0; overflow-y: auto; }
+  .rp-stage { overflow: hidden; }
+  .rp-canvas { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .rp-inspector { align-self: start; max-height: 100%; }
+}
 .dark .rp-canvas { background: color-mix(in oklch, var(--muted) 30%, transparent); }
 @media (max-width: 640px) { .rp-canvas { padding: 12px; } }
 
@@ -1048,6 +1061,8 @@ a.btn { text-decoration: none; }
   body.printing-report .shell, body.printing-report .workspace, body.printing-report .main { display: block; height: auto; overflow: visible; }
   body.printing-report .canvas, body.printing-report .rp-canvas { padding: 0; background: none; }
   body.printing-report .report-grid { display: block; }
+  body.printing-report .canvas, body.printing-report #reportView, body.printing-report .rp-stage,
+  body.printing-report .rp-canvas { height: auto; overflow: visible; }
   body.printing-report .rp-paper {
     max-width: none; padding: 0; box-shadow: none; border-radius: 0; background: #fff;
     font-family: 'Times New Roman', serif; font-size: 12pt; color: #000;
