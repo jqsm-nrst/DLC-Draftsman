@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <title>Командировки - QDraftsman</title>
+  <!-- Тема применяется до первой отрисовки, как в shared/theme Draftsman -->
+  <script>
+    try {
+      var mode = localStorage.getItem('qd.theme');
+      if (mode === 'dark' || (!mode && matchMedia('(prefers-color-scheme: dark)').matches)) {
+        document.documentElement.classList.add('dark');
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ===== Сайдбар-«остров» ===== -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-top">
+      <a href="#/" class="brand" aria-label="QDraftsman">
+        <i data-icon="logo" class="logo"></i>
+        <span class="brand-word">Draftsman</span>
+      </a>
+      <button class="btn ghost icon-sm sidebar-toggle" id="collapseBtn" type="button"
+              aria-label="Свернуть меню" title="Свернуть меню"><i data-icon="panelClose"></i></button>
+    </div>
+
+    <nav class="nav" aria-label="Меню">
+      <a href="#" class="nav-item" data-stub title="Объекты"><i data-icon="building"></i><span>Объекты</span></a>
+      <a href="#" class="nav-item" data-stub title="Чертежи"><i data-icon="layers"></i><span>Чертежи</span></a>
+      <a href="#" class="nav-item" data-stub title="Сотрудники"><i data-icon="users"></i><span>Сотрудники</span></a>
+      <a href="#/" class="nav-item" data-nav="trips" title="Командировки"><i data-icon="briefcase"></i><span>Командировки</span></a>
+
+      <!-- Быстрый набор: фильтр реестра по статусу -->
+      <div class="nav-group" id="statusLinks">
+        <h2 class="nav-group-title">Статус</h2>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <a href="#" class="nav-item" data-stub title="Настройки"><i data-icon="settings"></i><span>Настройки</span></a>
+
+      <!-- Аккаунт (UserChip): аватар, организация, имя · роль, поповер вверх -->
+      <div class="pop-anchor user-anchor">
+        <button type="button" class="user-chip" id="userChip" aria-haspopup="true" aria-expanded="false" aria-label="Меню аккаунта"></button>
+        <div class="popover user-pop" id="userPop" hidden></div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <!-- ===== Шапка: телефон ===== -->
+    <header class="header-mobile">
+      <a href="#/" class="brand"><i data-icon="logo" class="logo"></i><span class="brand-word">Draftsman</span></a>
+      <div class="header-mobile-actions">
+        <button class="btn outline icon theme-toggle" type="button" aria-label="Сменить тему"></button>
+        <button class="btn outline icon" type="button" id="mobileMenuBtn" aria-label="Открыть меню" title="Открыть меню"><i data-icon="list"></i></button>
+      </div>
+    </header>
+
+    <!-- ===== Шапка: десктоп (AppHeader) - путь, поиск, язык, тема, лента, помощник ===== -->
+    <header class="header">
+      <nav class="crumbs" aria-label="Путь"><ol id="crumbs"></ol></nav>
+
+      <button type="button" class="search-trigger" id="searchBtn" aria-haspopup="dialog">
+        <i data-icon="search"></i>
+        <span class="search-trigger-text">Поиск по командировкам, отчётам и разделам</span>
+        <kbd id="searchKbd">Ctrl K</kbd>
+      </button>
+
+      <div class="header-actions">
+        <div class="pop-anchor">
+          <button type="button" class="select-trigger" id="langBtn" aria-haspopup="listbox" aria-expanded="false" aria-label="Язык">
+            <i data-icon="globe"></i><span id="langLabel">Русский</span><i data-icon="chevronDown" class="chev"></i>
+          </button>
+          <div class="popover lang-pop" id="langPop" role="listbox" aria-label="Язык" hidden></div>
+        </div>
+        <button class="btn outline icon theme-toggle" type="button" aria-label="Сменить тему"></button>
+        <div class="pop-anchor">
+          <button type="button" class="btn outline icon bell" id="bellBtn" aria-haspopup="true" aria-expanded="false">
+            <i data-icon="bell"></i><span class="counter" id="bellCount" aria-hidden="true" hidden></span>
+          </button>
+          <div class="popover inbox-pop" id="inboxPop" hidden></div>
+        </div>
+        <button class="btn outline icon" type="button" id="aiBtn" aria-pressed="false" aria-label="ИИ-помощник" title="ИИ-помощник"><i data-icon="sparkles"></i></button>
+      </div>
+    </header>
+
+    <main class="main" id="main">
+      <div class="canvas">
+
+        <!-- ================= Реестр командировок ================= -->
+        <section class="view" data-view="trips">
+          <div class="section-head">
+            <div class="section-title">
+              <span class="title-row">
+                <h1>Командировки</h1>
+                <span class="title-count"><span aria-hidden="true" id="totalCount"></span></span>
+              </span>
+              <p class="muted-13">Выезды на объекты экспертизы: сроки, расходы, отчёты и точки на карте</p>
+            </div>
+            <div class="section-actions">
+              <label class="search-field">
+                <span class="sr-only">Поиск по объекту или городу</span>
+                <i data-icon="search"></i>
+                <input type="search" id="search" placeholder="Объект или город" autocomplete="off">
+              </label>
+              <div class="segmented" role="radiogroup" aria-label="Статус" id="statusFilter">
+                <button type="button" role="radio" data-value="all" aria-checked="true">Все</button>
+                <button type="button" role="radio" data-value="active" aria-checked="false">Текущая</button>
+                <button type="button" role="radio" data-value="road" aria-checked="false">В пути</button>
+                <button type="button" role="radio" data-value="planned" aria-checked="false">Запланированы</button>
+                <button type="button" role="radio" data-value="done" aria-checked="false">Завершены</button>
+              </div>
+              <button class="btn outline" id="exportBtn" type="button"><i data-icon="download"></i>Экспорт CSV</button>
+              <button class="btn" id="addBtn" type="button"><i data-icon="plus"></i>Новая командировка</button>
+            </div>
+          </div>
+
+          <!-- Статус текущей командировки -->
+          <section class="current" id="currentTrip" aria-label="Текущая командировка"></section>
+
+          <dl class="tiles" id="stats"></dl>
+
+          <div class="split">
+            <section class="registry" aria-label="Список командировок">
+              <div class="table-wrap" id="tableWrap">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th class="col-num">#</th>
+                      <th>Объект</th>
+                      <th>Сроки</th>
+                      <th class="col-sum">Сумма</th>
+                      <th>Статус</th>
+                      <th class="col-actions"><span class="sr-only">Действия</span></th>
+                    </tr>
+                  </thead>
+                  <tbody id="tripRows"></tbody>
+                </table>
+              </div>
+              <div class="cards" id="tripCards"></div>
+              <div id="emptyState"></div>
+            </section>
+
+            <section class="panel map-panel" aria-label="Карта объектов">
+              <div class="panel-head">
+                <h2>Карта объектов</h2>
+                <div class="legend" id="legend"></div>
+              </div>
+              <div id="map"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- ================= Отчёт о командировке ================= -->
+        <section class="view" data-view="report" hidden id="reportView"></section>
+
+        <!-- ================= Командировочные ================= -->
+        <section class="view" data-view="calculator" hidden id="calcView"></section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- ===== ИИ-помощник «колонкой» справа, на всю высоту окна ===== -->
+  <aside class="assistant" id="assistant" hidden aria-label="ИИ-помощник">
+    <div class="assistant-head">
+      <div class="assistant-head-left">
+        <button type="button" class="btn ghost icon-sm muted-btn" id="aiNew" aria-label="Новый диалог" title="Новый диалог"><i data-icon="plus"></i></button>
+      </div>
+      <button type="button" class="btn ghost icon-sm muted-btn" id="aiClose" aria-label="Закрыть помощника" title="Закрыть помощника"><i data-icon="x"></i></button>
+    </div>
+    <div class="assistant-body" id="aiBody"></div>
+    <div class="assistant-composer">
+      <form class="composer" id="aiForm">
+        <textarea id="aiInput" rows="1" placeholder="Спросите про командировки" aria-label="Сообщение помощнику"></textarea>
+        <div class="composer-bar">
+          <span class="flex-1"></span>
+          <button type="submit" class="btn secondary icon-sm" id="aiSend" aria-label="Отправить" title="Отправить"><i data-icon="arrowUp"></i></button>
+        </div>
+      </form>
+      <p class="composer-hint"><kbd>Enter</kbd> отправить, <kbd>Shift</kbd> + <kbd>Enter</kbd> новая строка</p>
+    </div>
+  </aside>
+</div>
+
+<!-- ===== Палитра поиска (Ctrl K) ===== -->
+<div class="palette-layer" id="palette" hidden>
+  <div class="palette-backdrop" data-close></div>
+  <div class="palette" role="dialog" aria-modal="true" aria-label="Поиск">
+    <div class="palette-input">
+      <i data-icon="search"></i>
+      <input type="search" id="paletteInput" placeholder="Поиск по командировкам, отчётам и разделам" autocomplete="off" aria-controls="paletteList">
+      <button type="button" class="palette-clear" id="paletteClear" aria-label="Очистить" hidden><i data-icon="x"></i></button>
+    </div>
+    <div class="palette-tabs" id="paletteTabs" role="tablist"></div>
+    <div class="palette-list" id="paletteList" role="listbox"></div>
+    <div class="palette-foot">
+      <span><i data-icon="arrowUpDown"></i>выбрать</span>
+      <span><i data-icon="cornerDownLeft"></i>открыть</span>
+      <span><kbd>Esc</kbd>закрыть</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Диалог: добавление / редактирование командировки ===== -->
+<dialog id="tripDialog" class="dialog dialog-lg" aria-labelledby="dialogTitle">
+  <form id="tripForm" novalidate>
+    <button type="button" class="btn outline icon-sm dialog-close" data-close aria-label="Закрыть" title="Закрыть"><i data-icon="x"></i></button>
+    <div class="dialog-header">
+      <h3 id="dialogTitle" class="dialog-title">Новая командировка</h3>
+      <p class="dialog-desc">Точку на карте найдём по названию города.</p>
+    </div>
+
+    <div class="form-grid">
+      <label class="field span-2">
+        <span class="field-label">Объект<span class="required" aria-hidden="true"> *</span></span>
+        <input class="input" name="object" required autofocus placeholder="Цементный завод, цех помола">
+      </label>
+      <label class="field span-2">
+        <span class="field-label">Город<span class="required" aria-hidden="true"> *</span></span>
+        <input class="input" name="city" required placeholder="Шымкент">
+      </label>
+      <div class="field span-2">
+        <span class="field-label" id="datesLabel">Сроки<span class="required" aria-hidden="true"> *</span></span>
+        <div class="picker" id="datesPicker">
+          <button type="button" class="input picker-trigger" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="datesLabel"></button>
+          <div class="popover picker-pop cal-pop" role="dialog" aria-label="Календарь" hidden></div>
+        </div>
+        <input type="hidden" name="start">
+        <input type="hidden" name="end">
+      </div>
+      <label class="field span-2">
+        <span class="field-label">Цель поездки</span>
+        <input class="input" name="purpose" placeholder="Обследование несущих конструкций">
+      </label>
+      <div class="field span-2">
+        <span class="field-label" id="teamLabel">Участники</span>
+        <div class="picker" id="teamPicker">
+          <div class="input picker-trigger people-trigger" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="teamLabel"></div>
+          <div class="popover picker-pop people-pop" hidden></div>
+        </div>
+      </div>
+      <label class="check-row span-2">
+        <input type="checkbox" name="isCurrent">
+        Это текущая командировка
+        <span class="field-hint" title="Отметьте, если поездка идёт сейчас, но даты не совпадают, например выехали раньше. Отметка одна на реестр." aria-label="Отметьте, если поездка идёт сейчас, но даты не совпадают. Отметка одна на реестр."><i data-icon="info"></i></span>
+      </label>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-head">
+        <h4>Основные расходы</h4>
+        <span class="muted-xs">считаются по дням и ночам, в тенге</span>
+      </div>
+      <div class="form-grid three">
+        <label class="field">
+          <span class="field-label">Проезд</span>
+          <input class="input" type="number" name="transport" min="0" step="100" value="0">
+        </label>
+        <label class="field">
+          <span class="field-label">Жильё за ночь</span>
+          <input class="input" type="number" name="hotel" min="0" step="100" value="0">
+        </label>
+        <label class="field">
+          <span class="field-label">Суточные в день</span>
+          <input class="input" type="number" name="perDiem" min="0" step="100" value="0">
+        </label>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-section-head">
+        <h4>Дополнительные расходы</h4>
+        <span class="muted-xs">дорога и прочее, сумма за поездку</span>
+      </div>
+      <p class="muted-13">Название каждой строки можно изменить: например, «Дорожные расходы» на «Платная дорога» или «Такси».</p>
+      <div class="extras" id="extrasList"></div>
+      <button type="button" class="btn outline add-extra" id="addExtraBtn"><i data-icon="plus"></i>Добавить расход</button>
+    </div>
+
+    <dl class="kv" id="costPreview"></dl>
+
+    <div class="alert destructive" id="formError" role="alert" hidden></div>
+
+    <div class="dialog-footer">
+      <button type="button" class="btn outline" data-close>Отмена</button>
+      <button type="submit" class="btn" id="saveBtn">Сохранить</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Диалог: подтверждение удаления ===== -->
+<dialog id="confirmDialog" class="dialog dialog-md" aria-labelledby="confirmTitle">
+  <div class="dialog-body">
+    <div class="dialog-header">
+      <h3 id="confirmTitle" class="dialog-title">Удалить командировку?</h3>
+      <p class="dialog-desc" id="confirmText"></p>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn outline" data-close>Отмена</button>
+      <button type="button" class="btn destructive" id="confirmDelete">Удалить</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- ===== Диалог: профиль ===== -->
+<dialog id="profileDialog" class="dialog dialog-lg" aria-labelledby="profileTitle">
+  <form id="profileForm" novalidate>
+    <button type="button" class="btn outline icon-sm dialog-close" data-close aria-label="Закрыть" title="Закрыть"><i data-icon="x"></i></button>
+    <div class="dialog-header">
+      <h3 id="profileTitle" class="dialog-title">Профиль</h3>
+      <p class="dialog-desc">Имя, должность и организация попадают в отчёт о командировке.</p>
+    </div>
+    <div class="form-grid">
+      <label class="field span-2">
+        <span class="field-label">ФИО<span class="required" aria-hidden="true"> *</span></span>
+        <input class="input" name="name" required>
+      </label>
+      <label class="field">
+        <span class="field-label">Должность</span>
+        <input class="input" name="position">
+      </label>
+      <label class="field">
+        <span class="field-label">Роль</span>
+        <input class="input" name="role">
+      </label>
+      <label class="field span-2">
+        <span class="field-label">Организация</span>
+        <input class="input" name="organization">
+      </label>
+    </div>
+    <div class="dialog-footer">
+      <button type="button" class="btn outline" data-close>Отмена</button>
+      <button type="submit" class="btn">Сохранить</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ===== Мобильное меню (шторка справа) ===== -->
+<dialog id="mobileMenu" class="drawer" aria-label="Меню">
+  <div class="drawer-body" id="mobileMenuBody"></div>
+</dialog>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Экспорт в Word: та же библиотека docx 9.8.1, что в Draftsman -->
+<script src="https://cdn.jsdelivr.net/npm/docx@9.8.1/dist/index.iife.js" defer></script>
+<script src="js/core.js"></script>
+<script src="js/pickers.js"></script>
+<script src="js/shell.js"></script>
+<script src="js/trips.js"></script>
+<script src="js/report.js"></script>
+<script src="js/calculator.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
